@@ -92,21 +92,62 @@ swift run ClaySweep
 
 ## 构建 DMG 与发布
 
-本地可用 `bash scripts/build-dmg.sh 1.0.0` 构建通用安装包。脚本会校验固定版本的 Mole 下载文件，合并两种架构，挂载镜像检查应用签名和版本，并生成 `dist/ClaySweep.dmg` 与 `dist/ClaySweep.dmg.sha256`。
-
-[GitHub Actions](https://github.com/yaocoding007/ClaySweep/actions/workflows/build.yml) 会在以下情况下运行。
+**推送版本标签就会公开发布。** [构建工作流](.github/workflows/build.yml) 从标签读取应用版本号，自动生成发布说明并上传安装包。无需手动修改 `Info.plist`、上传 DMG 或更新 README 的最新版下载链接。
 
 | 触发方式 | 结果 |
 | --- | --- |
-| 推送到 `main`、向 `main` 提交 PR 或手动运行 | 执行 Swift 测试，构建并验证 DMG，保存构建产物 14 天 |
-| 推送 `v主版本.次版本.修订号` 标签 | 以标签中的版本号打包，验证通过后创建 GitHub Release，附带 DMG 和校验文件 |
+| 推送到 `main`、向 `main` 提交 PR 或手动运行 | 执行 Swift 测试，构建并验证 DMG，保存 `ClaySweep-universal` 产物 14 天，跳过发布 |
+| 推送 `v主版本.次版本.修订号` 标签 | 测试和打包通过后，校验 SHA-256，创建 GitHub Release 并上传 `ClaySweep.dmg` 和 `ClaySweep.dmg.sha256` |
 
-维护者发布新版本时，在要发布的提交上创建并推送新标签。例如发布 1.0.1 可执行以下命令。
+### 发版流程
+
+以下以 `v1.0.1` 为例。请在仓库根目录执行命令，并将示例版本替换为本次要发布的新版本。版本号使用三段数字，当前打包脚本不接受 `-beta` 或 `-rc.1` 等后缀。
+
+**1. 确认待发布的提交。** 将改动合入 `main`，确认工作区干净、本地与远端的提交一致，并检查 [GitHub Actions](https://github.com/yaocoding007/ClaySweep/actions/workflows/build.yml) 中这次提交的 `build` 已通过。
 
 ```bash
-git tag -a v1.0.1 -m "ClaySweep 1.0.1"
-git push origin v1.0.1
+git switch main
+git pull --ff-only origin main
+git fetch origin --tags
+git status -sb
+git log -1 --oneline
+git tag --sort=-version:refname | head -5
 ```
+
+**2. 创建并推送标签。** 确认版本号尚未使用后，执行下面的命令。只推送本次发布的标签。
+
+```bash
+VERSION=1.0.1
+git tag -a "v$VERSION" -m "ClaySweep $VERSION" HEAD &&
+  git push origin "refs/tags/v$VERSION"
+```
+
+**3. 核对发布结果。** 在 Actions 中打开对应标签的运行记录，确认 `build` 和 `release` 都成功。打开 [Releases](https://github.com/yaocoding007/ClaySweep/releases)，确认新版本标为 `Latest`，并包含上述两个附件。可参考 [v1.0.0 的运行记录](https://github.com/yaocoding007/ClaySweep/actions/runs/50565540478)。
+
+**4. 验证用户下载入口。** 从 [下载与安装](#下载与安装) 下载 DMG 和校验文件，放入同一个空目录。在该目录执行以下命令，确认输出包含 `ClaySweep.dmg: OK`，且镜像验证通过。打开镜像，检查其中的 `ClaySweep.app` 和「应用程序」快捷方式。
+
+```bash
+shasum -a 256 -c ClaySweep.dmg.sha256
+hdiutil verify ClaySweep.dmg
+```
+
+### 本地试打包
+
+如需提前验证安装包，可在 Mac 上运行以下命令。版本号省略 `v` 前缀。此操作只生成本地文件，不会创建标签或发布 Release。
+
+```bash
+swift test
+bash scripts/build-dmg.sh 1.0.1
+(cd dist && shasum -a 256 -c ClaySweep.dmg.sha256)
+```
+
+[打包脚本](scripts/build-dmg.sh) 校验固定版本的 Mole 下载文件，分别编译并合并两种架构，挂载镜像检查版本、签名和架构，最后将 DMG 和校验文件写入 `dist/`。
+
+### 发版失败时
+
+- **下载或构建临时失败**　查看失败步骤的日志。确认尚未创建 Release 后，在对应标签的原运行记录中重新运行失败的任务。手动启动新工作流只会构建。
+- **需要修改代码或工作流**　将修复合入 `main`，验证通过后用新版本号重新发布，保留原标签指向的提交。
+- **Release 已创建但附件不全**　从同一次运行的 `ClaySweep-universal` 产物中取出安装包和校验文件，核对后补齐附件。避免混用不同构建生成的文件。
 
 ## 权限与引擎
 
