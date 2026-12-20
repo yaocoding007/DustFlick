@@ -32,12 +32,19 @@ fi
 
 echo "[build-app] 3/5 Building SwiftPM executable ($BUILD_CONFIG)..."
 cd "$ROOT_DIR"
-BUILD_ARGS=(-c "$BUILD_CONFIG")
 if [[ "${UNIVERSAL:-0}" == 1 ]]; then
-  BUILD_ARGS+=(--arch arm64 --arch x86_64)
+  # Separate SwiftPM build trees avoid overlapping SwiftDriver outputs on CI.
+  for arch in arm64 x86_64; do
+    args=(-c "$BUILD_CONFIG" --triple "$arch-apple-macosx14.0" --scratch-path "$ROOT_DIR/.build/release-$arch")
+    swift build "${args[@]}"
+    cp "$(swift build "${args[@]}" --show-bin-path)/$APP_NAME" "$STAGE/$arch"
+  done
+  BIN_PATH="$STAGE/$APP_NAME"
+  lipo -create "$STAGE/arm64" "$STAGE/x86_64" -output "$BIN_PATH"
+else
+  swift build -c "$BUILD_CONFIG"
+  BIN_PATH="$(swift build -c "$BUILD_CONFIG" --show-bin-path)/$APP_NAME"
 fi
-swift build "${BUILD_ARGS[@]}"
-BIN_PATH="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)/$APP_NAME"
 
 echo "[build-app] 4/5 Assembling ${APP_NAME}.app bundle..."
 
