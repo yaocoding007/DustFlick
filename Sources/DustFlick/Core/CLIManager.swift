@@ -32,7 +32,7 @@ final class CLIManager: ObservableObject {
 
     static let appSupportCLIURL: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return base.appendingPathComponent("ClaySweep/cli", isDirectory: true)
+        return base.appendingPathComponent("DustFlick/cli", isDirectory: true)
     }()
 
     static var updatedCurrentDir: URL {
@@ -65,9 +65,9 @@ final class CLIManager: ObservableObject {
         refreshCLIResolution()
     }
 
-    /// Mirrors the CLI embedded in ClaySweep.app/Contents/Resources/MoleCLI into
-    /// ~/Library/Application Support/ClaySweep/cli/bundled so relocating or
-    /// moving ClaySweep.app while running never breaks active CLI calls.
+    /// Mirrors the CLI embedded in DustFlick.app/Contents/Resources/MoleCLI into
+    /// ~/Library/Application Support/DustFlick/cli/bundled so relocating or
+    /// moving DustFlick.app while running never breaks active CLI calls.
     private func syncBundledCLIToAppSupport() {
         let fm = FileManager.default
         let sourceDir: URL?
@@ -106,7 +106,7 @@ final class CLIManager: ObservableObject {
     func refreshCLIResolution() {
         let fm = FileManager.default
 
-        // Check bundled CLI inside ClaySweep.app/Contents/Resources/MoleCLI
+        // Check bundled CLI inside DustFlick.app/Contents/Resources/MoleCLI
         let bundleCLI = Bundle.main.resourceURL?.appendingPathComponent("MoleCLI/mole")
         let mirroredCLI = Self.mirroredBundledDir.appendingPathComponent("mole")
         if let bundleCLI, fm.isExecutableFile(atPath: bundleCLI.path) {
@@ -123,7 +123,7 @@ final class CLIManager: ObservableObject {
             }
         }
 
-        // Check in-app updated CLI in ~/Library/Application Support/ClaySweep/cli/current/mole
+        // Check in-app updated CLI in ~/Library/Application Support/DustFlick/cli/current/mole
         let updatedCLI = Self.updatedCurrentDir.appendingPathComponent("mole")
         if fm.isExecutableFile(atPath: updatedCLI.path) {
             updatedVersion = readVersionTag(near: updatedCLI)
@@ -156,15 +156,15 @@ final class CLIManager: ObservableObject {
             return
         }
 
-        // Priority 5: Installed /Applications/ClaySweep.app or system PATH
+        // Priority 5: Installed /Applications/DustFlick.app or system PATH
         for candidate in [
-            "/Applications/ClaySweep.app/Contents/Resources/MoleCLI/mole",
+            "/Applications/DustFlick.app/Contents/Resources/MoleCLI/mole",
             "/opt/homebrew/bin/mo",
             "/usr/local/bin/mo",
             "/opt/homebrew/bin/mole"
         ] {
             if fm.isExecutableFile(atPath: candidate) {
-                setActive(url: URL(fileURLWithPath: candidate), source: candidate.contains("ClaySweep.app") ? .bundled : .system)
+                setActive(url: URL(fileURLWithPath: candidate), source: candidate.contains("DustFlick.app") ? .bundled : .system)
                 return
             }
         }
@@ -320,7 +320,7 @@ final class CLIManager: ObservableObject {
             exe = cleanerDirectory.appendingPathComponent(userClean.rawValue)
             guard arguments == ["clean"] || arguments == ["clean", "--dry-run"],
                   FileManager.default.isExecutableFile(atPath: exe.path) else {
-                throw NSError(domain: "MoleCLI", code: 2, userInfo: [NSLocalizedDescriptionKey: "缺少内置清理组件，已停止扫描。请重新打包或安装 ClaySweep。"])
+                throw NSError(domain: "MoleCLI", code: 2, userInfo: [NSLocalizedDescriptionKey: "缺少内置清理组件，已停止扫描。请重新打包或安装 DustFlick。"])
             }
         } else {
             exe = try resolveExecutableForRun()
@@ -516,7 +516,7 @@ final class CLIManager: ObservableObject {
     private func promptForAdminPassword(command: String) -> String? {
         let alert = NSAlert()
         alert.messageText = "需要管理员权限"
-        alert.informativeText = "请输入您的 macOS 登录密码，以授权 ClaySweep 执行：\(command)"
+        alert.informativeText = "请输入您的 macOS 登录密码，以授权 DustFlick 执行：\(command)"
         alert.alertStyle = .informational
         alert.addButton(withTitle: "授权并执行")
         alert.addButton(withTitle: "取消")

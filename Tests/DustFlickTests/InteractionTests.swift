@@ -1,7 +1,48 @@
 import XCTest
-@testable import ClaySweep
+@testable import DustFlick
 
 final class InteractionTests: XCTestCase {
+    @MainActor func testDiskTrashUpdatesBothListsWithoutRescanning() throws {
+        let session = DiskSession()
+        session.currentPath = "/work"
+        session.historyStack = ["/"]
+        session.result = MoleAnalyzeResult(scanStatus: "partial", path: "/work", overview: false, entries: [
+            .init(scanStatus: nil, name: "app", path: "/work/app", size: 90, isDir: true, lastAccess: nil, fileCount: 3),
+            .init(scanStatus: nil, name: "app2", path: "/work/app2", size: 50, isDir: true, lastAccess: nil, fileCount: 1),
+            .init(scanStatus: nil, name: "log", path: "/work/log", size: 30, isDir: false, lastAccess: nil)
+        ], largeFiles: [
+            .init(name: "a", path: "/work/app/sub/a", size: 60),
+            .init(name: "a", path: "/work/app2/a", size: 50),
+            .init(name: "log", path: "/work/log", size: 30),
+            .init(name: "b", path: "/work/app/b", size: 20)
+        ], totalSize: 170, totalFiles: 5, durationMs: 12)
+
+        XCTAssertThrowsError(try session.trashItem(at: "/work/log") { _ in throw CocoaError(.fileWriteNoPermission) })
+        XCTAssertEqual(session.result?.entries.count, 3)
+        XCTAssertEqual(session.result?.largeFiles?.count, 4)
+        XCTAssertEqual(session.result?.totalSize, 170)
+
+        try session.trashItem(at: "/work/app/sub/a") { _ in }
+        XCTAssertEqual(session.result?.entries.first?.size, 30)
+        XCTAssertEqual(session.result?.totalFiles, 4)
+        XCTAssertEqual(session.result?.totalSize, 110)
+
+        try session.trashItem(at: "/work/app") { _ in }
+        XCTAssertEqual(session.result?.largeFiles?.map(\.path), ["/work/app2/a", "/work/log"])
+        XCTAssertEqual(session.result?.totalFiles, 2)
+        XCTAssertEqual(session.result?.totalSize, 80)
+
+        try session.trashItem(at: "/work/log") { _ in }
+        XCTAssertEqual(session.result?.entries.map(\.path), ["/work/app2"])
+        XCTAssertEqual(session.result?.largeFiles?.map(\.path), ["/work/app2/a"])
+        XCTAssertEqual(session.result?.totalFiles, 1)
+        XCTAssertEqual(session.result?.totalSize, 50)
+        XCTAssertEqual(session.result?.scanStatus, "partial")
+        XCTAssertFalse(session.isScanning)
+        XCTAssertEqual(session.currentPath, "/work")
+        XCTAssertEqual(session.historyStack, ["/"])
+    }
+
     func testPreviewPreservesPathsCategoriesAndCountsOnlyRoots() throws {
         let preview = try CleanPreview(text: """
         # Mole Cleanup Preview

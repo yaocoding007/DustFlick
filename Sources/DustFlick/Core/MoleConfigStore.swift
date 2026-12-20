@@ -106,7 +106,7 @@ final class MoleConfigStore: ObservableObject {
 
     private func saveWhitelist(_ paths: [String]) throws {
         ensureConfigDir()
-        var header = "# mole_whitelist_format=2\n# Managed by ClaySweep GUI & Mole CLI\n"
+        var header = "# mole_whitelist_format=2\n# Managed by DustFlick GUI & Mole CLI\n"
         header += paths.joined(separator: "\n") + "\n"
         try header.write(to: whitelistURL, atomically: true, encoding: .utf8)
         whitelistPaths = paths

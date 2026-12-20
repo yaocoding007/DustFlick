@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 
 @main
-struct ClaySweepApp: App {
+struct DustFlickApp: App {
     @StateObject private var appState = AppState()
 
     init() {
@@ -11,7 +11,7 @@ struct ClaySweepApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("ClaySweep", id: "main") {
+        WindowGroup("DustFlick", id: "main") {
             MainContentView(
                 cliManager: appState.cliManager,
                 cliUpdater: appState.cliUpdater

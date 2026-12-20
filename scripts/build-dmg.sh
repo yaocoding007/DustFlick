@@ -3,9 +3,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-VERSION="${1:-1.0.0}"
+VERSION="${1:-1.0.1}"
 if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-  echo "Expected a numeric release version such as 1.0.0" >&2
+  echo "Expected a numeric release version such as 1.0.1" >&2
   exit 2
 fi
 
@@ -52,14 +52,14 @@ done
 
 APP_VERSION="$VERSION" CLI_DIR="$CLI" APP_DIST_DIR="$WORK/app" UNIVERSAL=1 \
   bash scripts/build-app.sh release
-ditto "$WORK/app/ClaySweep.app" "$WORK/image/ClaySweep.app"
+ditto "$WORK/app/DustFlick.app" "$WORK/image/DustFlick.app"
 ln -s /Applications "$WORK/image/Applications"
 cp LICENSE "$WORK/image/LICENSE.txt"
-DMG=ClaySweep.dmg
+DMG=DustFlick.dmg
 # Leave headroom for HFS+ metadata. Disk Arbitration can briefly hold the
 # temporary volume busy while creating an image on a shared build host.
 for attempt in 1 2 3; do
-  if hdiutil create -ov -volname ClaySweep -size 128m -srcfolder "$WORK/image" \
+  if hdiutil create -ov -volname DustFlick -size 128m -srcfolder "$WORK/image" \
       -fs HFS+ -format UDZO -imagekey zlib-level=9 "$WORK/$DMG"; then
     break
   fi
@@ -79,11 +79,11 @@ done
 hdiutil verify "$WORK/$DMG"
 hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$MOUNT" "$WORK/$DMG"
 touch "$WORK/attached"
-APP="$MOUNT/ClaySweep.app/Contents"
+APP="$MOUNT/DustFlick.app/Contents"
 [[ "$(readlink "$MOUNT/Applications")" == /Applications ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" == "$VERSION" ]]
-codesign --verify --deep --strict "$MOUNT/ClaySweep.app"
-for bin in "$APP/MacOS/ClaySweep" "$APP/Resources/MoleCLI/bin/"{status-go,analyze-go}; do
+codesign --verify --deep --strict "$MOUNT/DustFlick.app"
+for bin in "$APP/MacOS/DustFlick" "$APP/Resources/MoleCLI/bin/"{status-go,analyze-go}; do
   lipo "$bin" -verify_arch arm64 x86_64
   codesign --verify --strict --all-architectures "$bin"
 done
@@ -91,4 +91,4 @@ hdiutil detach "$MOUNT"
 rm "$WORK/attached"
 (cd "$WORK" && shasum -a 256 "$DMG" > "$DMG.sha256")
 mv "$WORK/$DMG" "$WORK/$DMG.sha256" dist/
-echo "Verified dist/$DMG for ClaySweep $VERSION (arm64 + x86_64)"
+echo "Verified dist/$DMG for DustFlick $VERSION (arm64 + x86_64)"

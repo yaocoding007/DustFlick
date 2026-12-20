@@ -13,19 +13,19 @@ enum NativeScanner {
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
-    /// Protects the running ClaySweep.app bundle (its ancestors and descendants) and
-    /// ClaySweep's managed CLI storage from ever being scanned or trashed.
+    /// Protects the running DustFlick.app bundle (its ancestors and descendants) and
+    /// DustFlick's managed CLI storage from ever being scanned or trashed.
     static func isProtectedSelfPath(_ path: String) -> Bool {
         let target = URL(fileURLWithPath: path).standardizedFileURL.resolvingSymlinksInPath().path
         let appBundle = Bundle.main.bundleURL.standardizedFileURL.resolvingSymlinksInPath().path
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("ClaySweep").standardizedFileURL.resolvingSymlinksInPath().path ?? ""
+            .appendingPathComponent("DustFlick").standardizedFileURL.resolvingSymlinksInPath().path ?? ""
 
         // Target is an ancestor of (or inside) the currently running app bundle
         if appBundle == target || appBundle.hasPrefix(target + "/") || target.hasPrefix(appBundle + "/") {
             return true
         }
-        // Target is an ancestor of (or inside) ~/Library/Application Support/ClaySweep
+        // Target is an ancestor of (or inside) ~/Library/Application Support/DustFlick
         if !appSupport.isEmpty && (appSupport == target || appSupport.hasPrefix(target + "/") || target.hasPrefix(appSupport + "/")) {
             return true
         }
@@ -35,7 +35,7 @@ enum NativeScanner {
     static func moveToTrash(_ path: String) throws {
         if isProtectedSelfPath(path) {
             throw NSError(domain: "MoleSafety", code: 403, userInfo: [
-                NSLocalizedDescriptionKey: "已自动阻止删除正在运行的 ClaySweep 应用或核心组件所在目录：\(path)"
+                NSLocalizedDescriptionKey: "已自动阻止删除正在运行的 DustFlick 应用或核心组件所在目录：\(path)"
             ])
         }
         let url = URL(fileURLWithPath: path)
@@ -208,7 +208,7 @@ enum NativeScanner {
 
                     if let artifactType = purgeTargetNames[name] {
                         enumerator.skipDescendants()
-                        // Never purge the running ClaySweep.app or any ancestor directory containing it
+                        // Never purge the running DustFlick.app or any ancestor directory containing it
                         if isProtectedSelfPath(url.path) { continue }
                         // Verify "build", "target", or "dist" belongs to an actual project directory
                         // and never treat a dist/ folder containing macOS .app bundles as disposable cache

@@ -9,7 +9,7 @@ struct CLIUpdateInfo: Sendable {
 }
 
 /// Handles checking for and installing the latest tw93/Mole CLI directly into
-/// ~/Library/Application Support/ClaySweep/cli/ without requiring Homebrew or external tools.
+/// ~/Library/Application Support/DustFlick/cli/ without requiring Homebrew or external tools.
 @MainActor
 final class CLIUpdater: ObservableObject {
     enum UpdateState: Equatable {
@@ -132,7 +132,7 @@ final class CLIUpdater: ObservableObject {
             state = .downloading(progressText: "正在校验新版本完整性...")
             try await runProcess(dstMole.path, args: ["--version"])
 
-            // 5) Atomically install into ~/Library/Application Support/ClaySweep/cli/
+            // 5) Atomically install into ~/Library/Application Support/DustFlick/cli/
             let cliRoot = CLIManager.appSupportCLIURL
             try fm.createDirectory(at: cliRoot, withIntermediateDirectories: true)
 
@@ -169,7 +169,8 @@ final class CLIUpdater: ObservableObject {
         // Strategy 1: GitHub Releases REST API (gets rich release notes if not rate-limited)
         var apiReq = URLRequest(url: URL(string: "https://api.github.com/repos/\(repo)/releases/latest")!)
         apiReq.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        apiReq.setValue("ClaySweep/1.0", forHTTPHeaderField: "User-Agent")
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        apiReq.setValue("DustFlick/\(version)", forHTTPHeaderField: "User-Agent")
         apiReq.timeoutInterval = 10
 
         if let (data, resp) = try? await URLSession.shared.data(for: apiReq),

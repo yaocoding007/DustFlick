@@ -399,7 +399,7 @@ struct DiskAnalyzerView: View {
     // MARK: - Top Large Files Inspector
 
     private func largeFilesInspector(_ res: MoleAnalyzeResult) -> some View {
-        let large = res.largeFiles ?? []
+        let large = (res.largeFiles ?? []).prefix(100)
         return GlassCard(padding: 0, cornerRadius: 14) {
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -528,9 +528,8 @@ struct DiskAnalyzerView: View {
 
     private func trashItem(path: String, name: String) {
         do {
-            try NativeScanner.moveToTrash(path)
+            try session.trashItem(at: path)
             appState.showToast(title: "已移到废纸篓", subtitle: name, icon: "trash.fill", tint: MoleTheme.accent)
-            scan(path: session.currentPath, pushHistory: false)
         } catch {
             appState.showToast(title: "移到废纸篓失败", subtitle: error.localizedDescription, icon: "xmark.circle.fill", tint: MoleTheme.coral)
         }

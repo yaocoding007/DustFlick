@@ -127,7 +127,7 @@ struct MainContentView: View {
                                                startPoint: .topLeading, endPoint: .bottomTrailing),
                                 in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("ClaySweep").font(.system(size: 16, weight: .bold))
+                    Text("DustFlick").font(.system(size: 16, weight: .bold))
                     Text("基于 Mole CLI").font(.system(size: 11.5)).foregroundStyle(MoleTheme.muted)
                 }
                 Spacer(minLength: 0)

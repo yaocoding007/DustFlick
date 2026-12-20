@@ -2,21 +2,21 @@
 import PackageDescription
 
 let package = Package(
-    name: "ClaySweep",
+    name: "DustFlick",
     platforms: [
         .macOS(.v14)
     ],
     products: [
-        .executable(name: "ClaySweep", targets: ["ClaySweep"])
+        .executable(name: "DustFlick", targets: ["DustFlick"])
     ],
     targets: [
         .executableTarget(
-            name: "ClaySweep",
-            path: "Sources/ClaySweep",
+            name: "DustFlick",
+            path: "Sources/DustFlick",
             swiftSettings: [
                 .swiftLanguageMode(.v5)
             ]
         ),
-        .testTarget(name: "ClaySweepTests", dependencies: ["ClaySweep"])
+        .testTarget(name: "DustFlickTests", dependencies: ["DustFlick"])
     ]
 )

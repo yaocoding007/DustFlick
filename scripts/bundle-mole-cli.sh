@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Bundles the official tw93/Mole CLI + Go helper binaries into Resources/MoleCLI
-# so ClaySweep.app works completely out-of-the-box with zero external dependencies.
+# so DustFlick.app works completely out-of-the-box with zero external dependencies.
 # Rate-limit proof: avoids api.github.com rate limits by using release redirects,
 # direct CDN download URLs, and Homebrew bottle fallback.
 

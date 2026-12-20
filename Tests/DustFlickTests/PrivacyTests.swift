@@ -1,5 +1,5 @@
 import XCTest
-@testable import ClaySweep
+@testable import DustFlick
 
 final class PrivacyTests: XCTestCase {
     private var home: URL!
@@ -61,6 +61,20 @@ final class PrivacyTests: XCTestCase {
         let selected = try await NativeScanner.analyzeFolder(home.path + "/Downloads", home: home)
         XCTAssertEqual(selected.entries.first?.name, "package.dmg")
         XCTAssertNil(selected.scanStatus)
+    }
+
+    func testDiskAnalysisTracksFileCountsForDirectoryRemoval() async throws {
+        for path in ["Projects/a", "Projects/sub/b", "Other/c"] { try fixture(path) }
+        var result = try await NativeScanner.analyzeFolder(home.path, home: home)
+        let projects = try XCTUnwrap(result.entries.first { $0.name == "Projects" })
+        XCTAssertEqual(projects.fileCount, 2)
+        result.removeTrashedItem(at: projects.path)
+        XCTAssertEqual(result.totalFiles, 1)
+        XCTAssertEqual(result.totalSize, result.entries.first?.size)
+        result.removeTrashedItem(at: try XCTUnwrap(result.entries.first?.path))
+        XCTAssertTrue(result.entries.isEmpty)
+        XCTAssertEqual(result.totalFiles, 0)
+        XCTAssertEqual(result.totalSize, 0)
     }
 
     func testDirectAndLinkedMediaRootAreSkipped() async throws {

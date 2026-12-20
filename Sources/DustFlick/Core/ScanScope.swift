@@ -48,6 +48,11 @@ final class DiskSession: ObservableObject {
     @Published var result: MoleAnalyzeResult?
     @Published var isScanning = false
     @Published var errorMessage: String?
+
+    func trashItem(at path: String, move: (String) throws -> Void = NativeScanner.moveToTrash) throws {
+        try move(path)
+        result?.removeTrashedItem(at: path)
+    }
 }
 
 enum ScanScope {
@@ -148,6 +153,7 @@ extension NativeScanner {
                     let kind = info.st_mode & S_IFMT
                     let isDir = kind == S_IFDIR
                     let before = skipped
+                    let filesBefore = files
                     let size: UInt64
                     if isDir {
                         do { size = try measure(child, top: false) }
@@ -162,14 +168,15 @@ extension NativeScanner {
                     total += size
                     if top {
                         entries.append(.init(scanStatus: skipped > before ? "partial" : nil, name: name,
-                                             path: child, size: size, isDir: isDir, lastAccess: nil))
+                                             path: child, size: size, isDir: isDir, lastAccess: nil,
+                                             fileCount: files - filesBefore))
                     }
                 }
                 return total
             }
             let total = try measure(root.path, top: true)
             return MoleAnalyzeResult(scanStatus: skipped > 0 ? "partial" : nil, path: root.path, overview: false,
-                entries: entries.sorted { $0.size > $1.size }, largeFiles: Array(large.sorted { $0.size > $1.size }.prefix(100)),
+                entries: entries.sorted { $0.size > $1.size }, largeFiles: large.sorted { $0.size > $1.size },
                 totalSize: total, totalFiles: files, durationMs: Int(Date().timeIntervalSince(start) * 1000))
         }.value
     }

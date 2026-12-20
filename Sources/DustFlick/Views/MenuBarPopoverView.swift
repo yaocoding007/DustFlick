@@ -13,7 +13,7 @@ struct MenuBarPopoverView: View {
                     Image(systemName: "sparkles")
                         .foregroundStyle(MoleTheme.accent)
                         .font(.system(size: 14, weight: .bold))
-                    Text("ClaySweep")
+                    Text("DustFlick")
                         .font(.system(size: 14, weight: .bold))
                     Text("v\(appState.cliManager.activeVersion)")
                         .font(.system(size: 12, design: .monospaced))
@@ -63,7 +63,7 @@ struct MenuBarPopoverView: View {
             Divider().opacity(0.5)
 
             VStack(spacing: 4) {
-                popoverButton(icon: "macwindow", title: "打开 ClaySweep 主窗口") {
+                popoverButton(icon: "macwindow", title: "打开 DustFlick 主窗口") {
                     openMainWindow(section: appState.selectedSection)
                 }
                 popoverButton(icon: "sparkles", title: "深度清理预览") {
@@ -90,7 +90,7 @@ struct MenuBarPopoverView: View {
 
                 Spacer()
 
-                Button("退出 ClaySweep") {
+                Button("退出 DustFlick") {
                     NSApp.terminate(nil)
                 }
                 .buttonStyle(.borderless)

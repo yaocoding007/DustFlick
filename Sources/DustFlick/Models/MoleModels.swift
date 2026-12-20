@@ -293,10 +293,10 @@ struct MoleAnalyzeResult: Codable, Sendable {
     let scanStatus: String?
     let path: String
     let overview: Bool?
-    let entries: [AnalyzeEntry]
-    let largeFiles: [LargeFileEntry]?
-    let totalSize: UInt64
-    let totalFiles: Int?
+    private(set) var entries: [AnalyzeEntry]
+    private(set) var largeFiles: [LargeFileEntry]?
+    private(set) var totalSize: UInt64
+    private(set) var totalFiles: Int?
     let durationMs: Int?
 
     enum CodingKeys: String, CodingKey {
@@ -313,15 +313,17 @@ struct MoleAnalyzeResult: Codable, Sendable {
         let scanStatus: String?
         let name: String
         let path: String
-        let size: UInt64
+        var size: UInt64
         let isDir: Bool
         let lastAccess: String?
+        var fileCount: Int? = nil
 
         enum CodingKeys: String, CodingKey {
             case name, path, size
             case scanStatus = "scan_status"
             case isDir = "is_dir"
             case lastAccess = "last_access"
+            case fileCount = "file_count"
         }
     }
 
@@ -330,6 +332,28 @@ struct MoleAnalyzeResult: Codable, Sendable {
         let name: String
         let path: String
         let size: UInt64
+    }
+
+    mutating func removeTrashedItem(at target: String) {
+        let bytes: UInt64
+        let count: Int?
+        if let index = entries.firstIndex(where: { $0.path == target }) {
+            let entry = entries.remove(at: index)
+            bytes = entry.size
+            count = entry.isDir ? entry.fileCount : 1
+        } else {
+            // The large-file list can also point inside a top-level directory.
+            guard let file = largeFiles?.first(where: { $0.path == target }),
+                  let index = entries.firstIndex(where: { $0.isDir && target.hasPrefix($0.path + "/") })
+            else { return }
+            bytes = file.size
+            count = 1
+            entries[index].size -= min(entries[index].size, bytes)
+            entries[index].fileCount = entries[index].fileCount.map { max(0, $0 - 1) }
+        }
+        largeFiles?.removeAll { $0.path == target || $0.path.hasPrefix(target + "/") }
+        totalSize -= min(totalSize, bytes)
+        totalFiles = totalFiles.flatMap { total in count.map { max(0, total - $0) } }
     }
 }
 

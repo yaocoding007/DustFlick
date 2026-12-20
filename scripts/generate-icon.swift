@@ -2,13 +2,13 @@
 import AppKit
 import Foundation
 
-// Generates a crisp, native macOS-style ClaySweep.app iconset -> AppIcon.icns
+// Generates a crisp, native macOS-style DustFlick.app iconset -> AppIcon.icns
 
 let args = CommandLine.arguments
 let outputIcns = args.count > 1 ? args[1] : "Resources/AppIcon.icns"
 
 let fileManager = FileManager.default
-let tempDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("ClaySweepIcon-\(UUID().uuidString)")
+let tempDir = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("DustFlickIcon-\(UUID().uuidString)")
 let iconsetDir = tempDir.appendingPathComponent("AppIcon.iconset")
 try fileManager.createDirectory(at: iconsetDir, withIntermediateDirectories: true)
 

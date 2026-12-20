@@ -103,7 +103,7 @@ struct OptimizeView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("ClaySweep 将刷新系统缓存与桌面服务，期间 Finder 或 Dock 可能会短暂闪烁重启。")
+            Text("DustFlick 将刷新系统缓存与桌面服务，期间 Finder 或 Dock 可能会短暂闪烁重启。")
         }
     }
 
