@@ -186,11 +186,36 @@ struct DevPurgeView: View {
     }
 
     private var quickSelectionBar: some View {
-        HStack(spacing: 8) {
-            Button("全选当前结果") { setSelection { _ in true } }.buttonStyle(.bordered).controlSize(.small)
+        let total = filteredIndices.count
+        let selected = selectedArtifacts.count
+        let allSelected = total > 0 && selected == total
+        return HStack(spacing: 8) {
+            if formulaOnly {
+                Button {
+                    setSelection { _ in !allSelected }
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: allSelected ? "checkmark.square.fill" : (selected == 0 ? "square" : "minus.square.fill"))
+                            .font(.system(size: 16, weight: .semibold))
+                        Text(allSelected ? "取消全选" : "全选当前结果")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text("\(selected)/\(total)")
+                            .font(.system(size: 12))
+                            .monospacedDigit()
+                    }
+                    .frame(minHeight: 32)
+                }
+                .buttonStyle(ActionButtonStyle())
+                .disabled(total == 0)
+                .accessibilityValue("已选 \(selected) 个，共 \(total) 个")
+            } else {
+                Button("全选当前结果") { setSelection { _ in true } }.buttonStyle(.bordered).controlSize(.small)
+            }
             Button("仅选 14 天未修改") { setSelection { $0.daysSinceModified >= 14 } }.buttonStyle(.bordered).controlSize(.small)
             Button("至少 100 MB") { setSelection { $0.size >= 104_857_600 } }.buttonStyle(.bordered).controlSize(.small)
-            Button("取消选择") { setSelection { _ in false } }.buttonStyle(.bordered).controlSize(.small)
+            if !formulaOnly || (selected > 0 && !allSelected) {
+                Button("取消选择") { setSelection { _ in false } }.buttonStyle(.bordered).controlSize(.small)
+            }
 
             Spacer()
 
