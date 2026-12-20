@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="DustFlick"
 BUNDLE_ID="io.github.yaocoding007.DustFlick"
-APP_VERSION="${APP_VERSION:-1.0.1}"
+APP_VERSION="${APP_VERSION:-1.0.2}"
 BUILD_CONFIG="${1:-release}"
 
 DIST_DIR="${APP_DIST_DIR:-$ROOT_DIR/dist}"

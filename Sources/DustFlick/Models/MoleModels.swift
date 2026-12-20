@@ -8,6 +8,7 @@ enum NavSection: String, CaseIterable, Identifiable {
     case analyze = "磁盘分析"
     case uninstall = "智能卸载"
     case purge = "开发产物"
+    case formula = "pack 缓存"
     case optimize = "系统优化"
     case installer = "安装包清理"
     case slim = "架构瘦身"
@@ -22,6 +23,7 @@ enum NavSection: String, CaseIterable, Identifiable {
         case .analyze: return "chart.pie.fill"
         case .uninstall: return "app.badge.checkmark"
         case .purge: return "hammer.fill"
+        case .formula: return "archivebox.fill"
         case .optimize: return "bolt.shield.fill"
         case .installer: return "shippingbox.fill"
         case .slim: return "cpu"
@@ -36,6 +38,7 @@ enum NavSection: String, CaseIterable, Identifiable {
         case .analyze: return "交互式目录树与大文件定位"
         case .uninstall: return "完整移除应用及其全部隐藏残留"
         case .purge: return "清理 node_modules / target / dist 等"
+        case .formula: return "批量清理开发和生产环境的 .pack 缓存"
         case .optimize: return "DNS、QuickLook、系统服务维护"
         case .installer: return "扫描遗留 .dmg / .pkg 安装包"
         case .slim: return "移除通用应用中的非本机架构代码"
@@ -50,6 +53,7 @@ enum NavSection: String, CaseIterable, Identifiable {
         case .analyze: return 3
         case .uninstall: return 4
         case .purge: return 5
+        case .formula: return 0
         case .optimize: return 6
         case .installer: return 7
         case .slim: return 8
@@ -64,6 +68,7 @@ enum NavSection: String, CaseIterable, Identifiable {
         case .analyze: return "mo analyze --json"
         case .uninstall: return "mo uninstall"
         case .purge: return "mo purge"
+        case .formula: return ".cache/formula"
         case .optimize: return "mo optimize"
         case .installer: return "mo installer"
         case .slim: return "mo slim"
@@ -431,6 +436,8 @@ struct PurgeArtifact: Identifiable, Hashable, Sendable {
     let size: UInt64
     let modifiedDate: Date
     var isSelected: Bool = false
+
+    var fileID: UInt64? = nil
 
     var daysSinceModified: Int {
         max(0, Calendar.current.dateComponents([.day], from: modifiedDate, to: Date()).day ?? 0)

@@ -5,14 +5,19 @@ struct DevPurgeView: View {
     @EnvironmentObject var appState: AppState
 
     @ObservedObject var config: MoleConfigStore
+    var formulaOnly = false
     @State private var scanned = false
     @State private var artifacts: [PurgeArtifact] = []
     @State private var isScanning: Bool = false
     @State private var searchText: String = ""
     @State private var showConfirmTrash: Bool = false
+    @State private var isMoving = false
+    @State private var buildMode: FormulaCache.BuildMode?
+
+    private var section: NavSection { formulaOnly ? .formula : .purge }
 
     private var selectedArtifacts: [PurgeArtifact] {
-        artifacts.selectedVisible(matching: searchText)
+        artifacts.selectedVisible(matching: searchText, type: buildMode?.title)
     }
 
     private var totalSelectedBytes: UInt64 {
@@ -20,7 +25,7 @@ struct DevPurgeView: View {
     }
 
     private var filteredIndices: [Int] {
-        artifacts.visibleIndices(matching: searchText)
+        artifacts.visibleIndices(matching: searchText, type: buildMode?.title)
     }
 
     var body: some View {
@@ -34,22 +39,27 @@ struct DevPurgeView: View {
                 if isScanning {
                     VStack(spacing: 12) {
                         ProgressView().controlSize(.large)
-                        Text("正在扫描开发目录中的 node_modules / target / dist / .build / Pods ...")
+                        Text(formulaOnly ? "正在查找 .cache/formula 中的缓存文件…" : "正在扫描开发目录中的 node_modules / target / dist / .build / Pods ...")
                             .font(.system(size: 13))
                             .foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if artifacts.isEmpty {
                     EmptyStateView(
-                        icon: "hammer.fill",
-                        title: scanned ? "未发现可清理的构建目录" : "查找项目构建产物",
-                        subtitle: "扫描 node_modules、target、.build、Pods 和 dist 等目录。扫描后自行选择要移除的项目。",
+                        icon: section.icon,
+                        title: formulaOnly
+                            ? (scanned ? "列表中没有 \(section.rawValue)" : "查找 \(section.rawValue)文件")
+                            : (scanned ? "未发现可清理的构建目录" : "查找项目构建产物"),
+                        subtitle: formulaOnly
+                            ? "在项目和 node_modules 的 .cache/formula 下查找开发、生产环境的 .pack 和 .pack.old 文件。保留依赖目录和 Git 数据。"
+                            : "扫描 node_modules、target、.build、Pods 和 dist 等目录。扫描后自行选择要移除的项目。",
                         accent: MoleTheme.plum,
                         actionTitle: config.purgePaths.isEmpty ? "添加目录" : "开始扫描"
                     ) {
                         if config.purgePaths.isEmpty { addRootDirectory() } else { scanProjects() }
                     }
                 } else {
+                    if formulaOnly { formulaSummary }
                     quickSelectionBar
                     artifactsListCard
                     footerActionBar
@@ -57,6 +67,7 @@ struct DevPurgeView: View {
             }
             .padding(18)
         }
+        .disabled(isMoving)
         .onChange(of: config.purgePaths) { artifacts = []; searchText = ""; scanned = false }
         .confirmationDialog(
             "移到废纸篓（共 \(selectedArtifacts.count) 项，\(ByteFormat.string(totalSelectedBytes))）？",
@@ -68,7 +79,9 @@ struct DevPurgeView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("仅移除当前列表中勾选的目录。请先确认其中没有需要保留的文件。")
+            Text(formulaOnly
+                 ? "仅移走当前筛选中勾选的缓存文件。请先停止相关构建，下次构建可能会重新生成缓存。"
+                 : "仅移除当前列表中勾选的目录。请先确认其中没有需要保留的文件。")
         }
     }
 
@@ -77,20 +90,22 @@ struct DevPurgeView: View {
     private var headerBar: some View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
-                Text("开发者产物清理").font(.system(size: 24, weight: .bold))
-                Text("仅处理当前筛选结果中的勾选项。")
+                Text(formulaOnly ? section.rawValue : "开发者产物清理").font(.system(size: 24, weight: .bold))
+                Text(formulaOnly ? "与开发产物共用扫描目录。清理前请先停止相关构建。" : "仅处理当前筛选结果中的勾选项。")
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button {
-                runCLIPurgeDryRun()
-            } label: {
-                Label("终端预览", systemImage: "terminal")
-                    .font(.system(size: 12))
+            if !formulaOnly {
+                Button {
+                    runCLIPurgeDryRun()
+                } label: {
+                    Label("终端预览", systemImage: "terminal")
+                        .font(.system(size: 12))
+                }
+                .buttonStyle(.bordered)
+                .help("在终端预览扫描结果")
             }
-            .buttonStyle(.bordered)
-            .help("在终端预览扫描结果")
 
             if !artifacts.isEmpty {
                 Button {
@@ -152,6 +167,24 @@ struct DevPurgeView: View {
         }
     }
 
+    private var formulaSummary: some View {
+        HStack {
+            Picker("构建环境", selection: $buildMode) {
+                Text("全部").tag(FormulaCache.BuildMode?.none)
+                ForEach(FormulaCache.BuildMode.allCases, id: \.self) { mode in
+                    Text(mode.title + "环境").tag(Optional(mode))
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(width: 260)
+            Spacer()
+            Text("\(filteredIndices.count) 个文件，共 \(ByteFormat.string(filteredIndices.reduce(0) { $0 + artifacts[$1].size }))")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(.secondary)
+        }
+    }
+
     private var quickSelectionBar: some View {
         HStack(spacing: 8) {
             Button("全选当前结果") { setSelection { _ in true } }.buttonStyle(.bordered).controlSize(.small)
@@ -163,7 +196,7 @@ struct DevPurgeView: View {
 
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary).font(.system(size: 12))
-                TextField("过滤项目或类型...", text: $searchText)
+                TextField(formulaOnly ? "搜索项目、文件或环境" : "过滤项目或类型...", text: $searchText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
                     .frame(width: 170)
@@ -177,17 +210,28 @@ struct DevPurgeView: View {
     private var artifactsListCard: some View {
         GlassCard(padding: 0, cornerRadius: 14) {
             List {
-                ForEach(filteredIndices, id: \.self) { idx in
-                    let item = artifacts[idx]
+                ForEach(filteredIndices.map { artifacts[$0] }) { item in
                     HStack(spacing: 12) {
-                        Toggle("", isOn: $artifacts[idx].isSelected)
+                        Toggle("", isOn: Binding(get: { item.isSelected }, set: { value in
+                            if let index = artifacts.firstIndex(where: { $0.id == item.id }) {
+                                artifacts[index].isSelected = value
+                            }
+                        }))
                             .labelsHidden()
                             .toggleStyle(.checkbox)
+                            .accessibilityLabel(item.path)
 
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 7) {
+                                if formulaOnly {
+                                    Text((item.path as NSString).lastPathComponent)
+                                        .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                }
                                 Text(item.projectName)
                                     .font(.system(size: 13, weight: .semibold))
+                                    .lineLimit(1)
                                 StatusPill(text: item.artifactType, color: MoleTheme.plum)
                                 Text(item.daysSinceModified == 0 ? "今天活跃" : "\(item.daysSinceModified) 天前修改")
                                     .font(.system(size: 12))
@@ -216,7 +260,7 @@ struct DevPurgeView: View {
                     .padding(.vertical, 4)
                 }
             }
-            .overlay { if filteredIndices.isEmpty { Text("没有匹配的目录").foregroundStyle(.secondary) } }
+            .overlay { if filteredIndices.isEmpty { Text(formulaOnly ? "没有匹配的缓存文件" : "没有匹配的目录").foregroundStyle(.secondary) } }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
         }
@@ -226,7 +270,7 @@ struct DevPurgeView: View {
         GlassCard(padding: 14, cornerRadius: 12) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("已选择 \(selectedArtifacts.count) / \(filteredIndices.count) 个可见目录")
+                    Text("已选择 \(selectedArtifacts.count) / \(filteredIndices.count) \(formulaOnly ? "个文件" : "个目录")")
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                     Text("合计 \(ByteFormat.string(totalSelectedBytes))")
@@ -237,7 +281,7 @@ struct DevPurgeView: View {
                 Button {
                     showConfirmTrash = true
                 } label: {
-                    Label("移到废纸篓", systemImage: "trash.fill")
+                    Label(isMoving ? "正在移到废纸篓…" : "移到废纸篓", systemImage: "trash.fill")
                         .font(.system(size: 13, weight: .semibold))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
@@ -253,18 +297,22 @@ struct DevPurgeView: View {
     private func scanProjects() {
         isScanning = true
         searchText = ""
+        buildMode = nil
         let roots = config.purgePaths
         Task {
-            let found = await NativeScanner.scanPurgeArtifacts(roots: roots)
+            let found = formulaOnly
+                ? await FormulaCache.scan(roots: roots)
+                : await NativeScanner.scanPurgeArtifacts(roots: roots)
+            guard roots == config.purgePaths else { isScanning = false; return }
             withAnimation {
                 self.scanned = true
                 self.artifacts = found
                 self.isScanning = false
             }
             appState.showToast(
-                title: "开发产物扫描完成",
-                subtitle: "共发现 \(found.count) 处可清理目录，合计 \(ByteFormat.string(found.reduce(0) { $0 + $1.size }))",
-                icon: "hammer.fill",
+                title: "\(section.rawValue)扫描完成",
+                subtitle: "共发现 \(found.count) \(formulaOnly ? "个缓存文件" : "处可清理目录")，合计 \(ByteFormat.string(found.reduce(0) { $0 + $1.size }))",
+                icon: section.icon,
                 tint: MoleTheme.plum
             )
         }
@@ -277,9 +325,17 @@ struct DevPurgeView: View {
     }
 
     private func purgeSelected() {
-        let result = TrashBatch(selectedArtifacts.map { ($0.path, $0.size) })
-        artifacts.removeAll { result.moved.contains($0.path) }
-        appState.reportTrash(result)
+        let items = selectedArtifacts
+        guard !items.isEmpty, !isMoving else { return }
+        isMoving = true
+        Task {
+            let result = await Task.detached(priority: .userInitiated) { [formulaOnly] in
+                formulaOnly ? FormulaCache.trash(items) : TrashBatch(items.map { ($0.path, $0.size) })
+            }.value
+            artifacts.removeAll { result.moved.contains($0.path) }
+            isMoving = false
+            appState.reportTrash(result)
+        }
     }
 
     private func runCLIPurgeDryRun() {

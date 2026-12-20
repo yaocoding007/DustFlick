@@ -7,7 +7,7 @@ struct DiskAnalyzerView: View {
     @ObservedObject var session: DiskSession
     @State private var searchText: String = ""
     @State private var hoveredEntryID: String?
-    @State private var pendingTrashTarget: (name: String, path: String, size: UInt64)?
+    @State private var pendingTrashTarget: DiskTrashTarget?
 
     private let palette = MoleTheme.diskPalette
 
@@ -81,23 +81,10 @@ struct DiskAnalyzerView: View {
                 }
             }
         }
-        .confirmationDialog(
-            "将「\(pendingTrashTarget?.name ?? "")」移到废纸篓？",
-            isPresented: Binding(
-                get: { pendingTrashTarget != nil },
-                set: { if !$0 { pendingTrashTarget = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("移到废纸篓（\(ByteFormat.string(pendingTrashTarget?.size ?? 0))）", role: .destructive) {
-                if let target = pendingTrashTarget {
-                    trashItem(path: target.path, name: target.name)
-                }
-                pendingTrashTarget = nil
+        .sheet(item: $pendingTrashTarget) { target in
+            DiskTrashConfirmation(target: target) {
+                trashItem(path: target.path, name: target.name)
             }
-            Button("取消", role: .cancel) { pendingTrashTarget = nil }
-        } message: {
-            Text("文件将被安全移入 macOS 废纸篓，必要时可随时恢复。\n路径：\(pendingTrashTarget?.path ?? "")")
         }
     }
 
@@ -323,70 +310,14 @@ struct DiskAnalyzerView: View {
                         let color = palette[idx % palette.count]
 
                         HStack(spacing: 10) {
-                            Image(systemName: entry.isDir ? "folder.fill" : "doc.fill")
-                                .font(.system(size: 15))
-                                .foregroundStyle(entry.isDir ? color : .secondary)
-                                .frame(width: 22)
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 6) {
-                                    Text(entry.name)
-                                        .font(.system(size: 13, weight: .medium))
-                                        .lineLimit(1)
-                                    if entry.isDir {
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 9.5, weight: .semibold))
-                                            .foregroundStyle(.tertiary)
-                                    }
+                            entryDetails(entry, ratio: ratio, color: color)
+                                .contentShape(Rectangle())
+                                .onTapGesture {
+                                    if entry.isDir { scan(path: entry.path, pushHistory: true) }
                                 }
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        Capsule().fill(Color.primary.opacity(0.06))
-                                        Capsule()
-                                            .fill(color.opacity(0.8))
-                                            .frame(width: max(3, geo.size.width * CGFloat(min(1, ratio))))
-                                    }
-                                }
-                                .frame(height: 4)
-                            }
 
-                            Spacer(minLength: 8)
-
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(ByteFormat.string(entry.size))
-                                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                                Text(String(format: "%.1f%%", ratio * 100))
-                                    .font(.system(size: 12, design: .monospaced))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .frame(width: 82, alignment: .trailing)
-
-                            HStack(spacing: 4) {
-                                Button {
-                                    NativeScanner.revealInFinder(entry.path)
-                                } label: {
-                                    Image(systemName: "folder")
-                                }
-                                .buttonStyle(.borderless)
-                                .help("在 Finder 中显示")
-
-                                Button {
-                                    pendingTrashTarget = (entry.name, entry.path, entry.size)
-                                } label: {
-                                    Image(systemName: "trash")
-                                        .foregroundStyle(MoleTheme.coral)
-                                }
-                                .buttonStyle(.borderless)
-                                .disabled(entry.scanStatus == "partial")
-                                .help(entry.scanStatus == "partial" ? "此目录未完整扫描" : "移到废纸篓")
-                            }
-                        }
-                        .padding(.vertical, 4)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            if entry.isDir {
-                                scan(path: entry.path, pushHistory: true)
-                            }
+                            entryActions(DiskTrashTarget(name: entry.name, path: entry.path, size: entry.size,
+                                                         partial: entry.scanStatus == "partial"))
                         }
                     }
                 }
@@ -394,6 +325,80 @@ struct DiskAnalyzerView: View {
                 .scrollContentBackground(.hidden)
             }
         }
+    }
+
+    private func entryDetails(_ entry: MoleAnalyzeResult.AnalyzeEntry, ratio: Double, color: Color) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: entry.isDir ? "folder.fill" : "doc.fill")
+                .font(.system(size: 15))
+                .foregroundStyle(entry.isDir ? color : .secondary)
+                .frame(width: 22)
+
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
+                    Text(entry.name)
+                        .font(.system(size: 13, weight: .medium))
+                        .lineLimit(1)
+                    if entry.scanStatus == "partial" {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(MoleTheme.amber)
+                            .help("未完整扫描，仅显示已统计的大小")
+                    }
+                    if entry.isDir {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9.5, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.primary.opacity(0.06))
+                        Capsule()
+                            .fill(color.opacity(0.8))
+                            .frame(width: max(3, geo.size.width * CGFloat(min(1, ratio))))
+                    }
+                }
+                .frame(height: 4)
+            }
+
+            Spacer(minLength: 8)
+
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(ByteFormat.string(entry.size))
+                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                Text(String(format: "%.1f%%", ratio * 100))
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+            .frame(width: 82, alignment: .trailing)
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func entryActions(_ target: DiskTrashTarget, finderIcon: String = "folder") -> some View {
+        HStack(spacing: 2) {
+            Button {
+                NativeScanner.revealInFinder(target.path)
+            } label: {
+                Image(systemName: finderIcon)
+                    .frame(width: 30, height: 30)
+                    .contentShape(Rectangle())
+            }
+            .help("在 Finder 中显示")
+            .accessibilityLabel("在 Finder 中显示「\(target.name)」")
+
+            Button {
+                pendingTrashTarget = target
+            } label: {
+                Image(systemName: "trash")
+                    .foregroundStyle(MoleTheme.coral)
+                    .frame(width: 30, height: 30)
+                    .contentShape(Rectangle())
+            }
+            .help(target.partial ? "未完整扫描，移除整个目录前需确认" : "移到废纸篓")
+            .accessibilityLabel("将「\(target.name)」移到废纸篓")
+        }
+        .buttonStyle(.borderless)
     }
 
     // MARK: - Top Large Files Inspector
@@ -443,24 +448,9 @@ struct DiskAnalyzerView: View {
                                         .font(.system(size: 12, weight: .bold, design: .monospaced))
                                         .foregroundStyle(MoleTheme.amber)
 
-                                    Button {
-                                        NativeScanner.revealInFinder(file.path)
-                                    } label: {
-                                        Image(systemName: "magnifyingglass")
-                                            .font(.system(size: 12))
-                                    }
-                                    .buttonStyle(.borderless)
-                                    .help("在 Finder 中定位")
-
-                                    Button {
-                                        pendingTrashTarget = (file.name, file.path, file.size)
-                                    } label: {
-                                        Image(systemName: "trash")
-                                            .font(.system(size: 12))
-                                            .foregroundStyle(MoleTheme.coral)
-                                    }
-                                    .buttonStyle(.borderless)
-                                    .help("移到废纸篓")
+                                    entryActions(DiskTrashTarget(name: file.name, path: file.path,
+                                                                 size: file.size, partial: false),
+                                                 finderIcon: "magnifyingglass")
                                 }
                                 .padding(9)
                                 .background(
@@ -557,5 +547,63 @@ struct DiskAnalyzerView: View {
             }
         }
         return items
+    }
+}
+
+private struct DiskTrashTarget: Identifiable {
+    var id: String { path }
+    let name: String
+    let path: String
+    let size: UInt64
+    let partial: Bool
+}
+
+private struct DiskTrashConfirmation: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var acknowledged = false
+    let target: DiskTrashTarget
+    let onConfirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Label(target.partial ? "此文件夹未完整扫描" : "移到废纸篓？",
+                  systemImage: target.partial ? "exclamationmark.triangle.fill" : "trash")
+                .font(.headline)
+                .foregroundStyle(target.partial ? MoleTheme.amber : .primary)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(target.name).fontWeight(.semibold).lineLimit(2).truncationMode(.middle)
+                Text(target.path)
+                    .font(.callout.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(8)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                    .help(target.path)
+                Text("\(target.partial ? "已统计" : "大小") \(ByteFormat.string(target.size))")
+                    .foregroundStyle(.secondary)
+            }
+
+            if target.partial {
+                Text("扫描时跳过了隐私目录或无法读取的项目。移走整个文件夹也会移走这些内容，实际大小可能更大。")
+                    .fixedSize(horizontal: false, vertical: true)
+                Toggle("我已确认要移走整个文件夹，包括未扫描的内容", isOn: $acknowledged)
+                    .toggleStyle(.checkbox)
+            }
+
+            HStack {
+                Spacer()
+                Button("取消") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("移到废纸篓", role: .destructive) {
+                    dismiss()
+                    onConfirm()
+                }
+                .buttonStyle(ActionButtonStyle(destructive: true))
+                .disabled(target.partial && !acknowledged)
+            }
+        }
+        .padding(22)
+        .frame(width: 450)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

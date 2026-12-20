@@ -24,16 +24,17 @@ struct TrashBatch {
 }
 
 extension Array where Element == PurgeArtifact {
-    func visibleIndices(matching text: String) -> [Int] {
+    func visibleIndices(matching text: String, type: String? = nil) -> [Int] {
         indices.filter { i in
             let a = self[i]
+            if let type, a.artifactType != type { return false }
             return text.isEmpty || a.projectName.localizedCaseInsensitiveContains(text)
                 || a.artifactType.localizedCaseInsensitiveContains(text)
                 || a.path.localizedCaseInsensitiveContains(text)
         }
     }
 
-    func selectedVisible(matching text: String) -> [PurgeArtifact] {
-        visibleIndices(matching: text).map { self[$0] }.filter(\.isSelected)
+    func selectedVisible(matching text: String, type: String? = nil) -> [PurgeArtifact] {
+        visibleIndices(matching: text, type: type).map { self[$0] }.filter(\.isSelected)
     }
 }

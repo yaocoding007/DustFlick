@@ -139,7 +139,7 @@ struct MainContentView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 13) {
                         sidebarGroup("核心功能", [.dashboard, .clean, .analyze, .uninstall])
-                        sidebarGroup("进阶维护", [.purge, .optimize, .installer, .slim])
+                        sidebarGroup("进阶维护", [.purge, .formula, .optimize, .installer, .slim])
                         sidebarGroup("系统", [.settings])
                     }
                     .padding(.horizontal, 10)
@@ -275,6 +275,8 @@ struct MainContentView: View {
             AppUninstallerView()
         case .purge:
             DevPurgeView(config: appState.configStore)
+        case .formula:
+            DevPurgeView(config: appState.configStore, formulaOnly: true)
         case .optimize:
             OptimizeView(session: appState.optimizeSession, cli: cliManager)
         case .installer:

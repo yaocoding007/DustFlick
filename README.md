@@ -47,6 +47,19 @@ shasum -a 256 -c DustFlick.dmg.sha256
 | **架构瘦身 · 通用应用评估** | **引擎与设置 · 权限与版本** |
 | ![通用应用的架构和预计节省空间](docs/images/slim.png) | ![权限、引擎更新与偏好设置](docs/images/settings.png) |
 
+### pack 缓存
+
+按 `⌘0` 或在侧边栏打开「pack 缓存」，点击「开始扫描」。它与「开发产物」共用扫描目录，支持项目根目录及 `node_modules` 下的以下两类路径。
+
+- `.cache/formula/default-development/`（开发环境）
+- `.cache/formula/default-production/`（生产环境）
+
+只列出 `.pack` 和 `.pack.old` 文件，例如 `2.pack` 和 `index.pack.old`。扫描会跳过 Git 仓库内部数据、符号链接和未完成的 `.pack_` 文件。查找项目时最多向下遍历 10 层，较深的项目可以单独添加。
+
+清理前请先停止相关构建。按环境、项目或文件名筛选后，点「全选当前结果」，核对文件数和大小，再点「移到废纸篓」。只处理当前可见且勾选的文件，保留依赖目录。扫描后发生变化的文件会跳过并提示重新扫描。
+
+![按环境筛选 pack 缓存并批量移到废纸篓](docs/images/formula.png)
+
 ### 日常操作
 
 | 快捷指令 · 搜索功能 | 终端抽屉 · 查看执行输出 |
@@ -64,7 +77,7 @@ shasum -a 256 -c DustFlick.dmg.sha256
 
 - **概览监控**　查看健康分、CPU、内存、磁盘和高占用进程。菜单栏可快速打开主要功能。
 - **深度清理**　常规扫描检查用户日志、诊断报告、Chrome 和 Clang 缓存。扩展扫描可检查更多位置，系统缓存需另行勾选。修改保护规则或范围后需要重新扫描。
-- **磁盘分析**　主动选择目录，查看空间分布和大文件。主目录扫描跳过下载、桌面、文稿、资源库和个人媒体库。移到废纸篓后，列表和空间统计会直接更新，并保留过滤条件。未完整统计的目录无法直接从分析页移到废纸篓。
+- **磁盘分析**　主动选择目录，查看空间分布和大文件。主目录扫描跳过下载、桌面、文稿、资源库和个人媒体库。移到废纸篓后，列表和空间统计会直接更新，并保留过滤条件。未完整扫描的目录会显示警告图标。移走整个目录前，需额外勾选确认，未扫描的内容也会一起移到废纸篓。
 - **应用与文件管理**　查找应用关联文件、项目构建产物和遗留安装包，检测通用应用的架构与潜在节省空间。
 - **系统优化与设置**　预览维护任务，管理 CLI 更新、隐私权限入口、保护规则、Touch ID 和操作日志。
 
@@ -103,7 +116,7 @@ swift run DustFlick
 
 ### 发版流程
 
-以下以 `v1.0.1` 为例。请在仓库根目录执行命令，并将示例版本替换为本次要发布的新版本。版本号使用三段数字，当前打包脚本不接受 `-beta` 或 `-rc.1` 等后缀。
+以下以 `v1.0.2` 为例。请在仓库根目录执行命令，并将示例版本替换为本次要发布的新版本。版本号使用三段数字，当前打包脚本不接受 `-beta` 或 `-rc.1` 等后缀。
 
 **1. 确认待发布的提交。** 将改动合入 `main`，确认工作区干净、本地与远端的提交一致，并检查 [GitHub Actions](https://github.com/yaocoding007/DustFlick/actions/workflows/build.yml) 中这次提交的 `build` 已通过。
 
@@ -119,7 +132,7 @@ git tag --sort=-version:refname | head -5
 **2. 创建并推送标签。** 确认版本号尚未使用后，执行下面的命令。只推送本次发布的标签。
 
 ```bash
-VERSION=1.0.1
+VERSION=1.0.2
 git tag -a "v$VERSION" -m "DustFlick $VERSION" HEAD &&
   git push origin "refs/tags/v$VERSION"
 ```
@@ -139,7 +152,7 @@ hdiutil verify DustFlick.dmg
 
 ```bash
 swift test
-bash scripts/build-dmg.sh 1.0.1
+bash scripts/build-dmg.sh 1.0.2
 (cd dist && shasum -a 256 -c DustFlick.dmg.sha256)
 ```
 

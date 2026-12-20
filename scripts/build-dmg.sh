@@ -3,9 +3,9 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-VERSION="${1:-1.0.1}"
+VERSION="${1:-1.0.2}"
 if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-  echo "Expected a numeric release version such as 1.0.1" >&2
+  echo "Expected a numeric release version such as 1.0.2" >&2
   exit 2
 fi
 
