@@ -286,6 +286,7 @@ struct DevPurgeView: View {
                 }
             }
             .overlay { if filteredIndices.isEmpty { Text(formulaOnly ? "没有匹配的缓存文件" : "没有匹配的目录").foregroundStyle(.secondary) } }
+            .id(buildMode)
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
         }
