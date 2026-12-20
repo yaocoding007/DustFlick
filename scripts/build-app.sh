@@ -7,7 +7,8 @@ BUNDLE_ID="io.github.yaocoding007.ClaySweep"
 APP_VERSION="${APP_VERSION:-1.0.0}"
 BUILD_CONFIG="${1:-release}"
 
-DIST_DIR="$ROOT_DIR/dist"
+DIST_DIR="${APP_DIST_DIR:-$ROOT_DIR/dist}"
+CLI_DIR="${CLI_DIR:-$ROOT_DIR/Resources/MoleCLI}"
 mkdir -p "$DIST_DIR"
 STAGE="$(mktemp -d "$DIST_DIR/.build.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
@@ -17,10 +18,11 @@ MACOS_DIR="$CONTENTS/MacOS"
 RESOURCES_DIR="$CONTENTS/Resources"
 
 echo "[build-app] 1/5 Ensuring bundled Mole CLI exists..."
-if [ ! -x "$ROOT_DIR/Resources/MoleCLI/mole" ]; then
+if [ ! -x "$CLI_DIR/mole" ]; then
+  [[ "$CLI_DIR" == "$ROOT_DIR/Resources/MoleCLI" ]] || { echo "Missing CLI in $CLI_DIR" >&2; exit 1; }
   MOLE_VERSION=V1.77.0 bash "$ROOT_DIR/scripts/bundle-mole-cli.sh" "$ROOT_DIR/Resources/MoleCLI"
 else
-  echo "[build-app] Using existing bundled Mole CLI ($(cat "$ROOT_DIR/Resources/MoleCLI/.bundled_version" 2>/dev/null || echo unknown))"
+  echo "[build-app] Using existing bundled Mole CLI ($(cat "$CLI_DIR/.bundled_version" 2>/dev/null || echo unknown))"
 fi
 
 echo "[build-app] 2/5 Generating AppIcon.icns..."
@@ -30,8 +32,12 @@ fi
 
 echo "[build-app] 3/5 Building SwiftPM executable ($BUILD_CONFIG)..."
 cd "$ROOT_DIR"
-swift build -c "$BUILD_CONFIG"
-BIN_PATH="$(swift build -c "$BUILD_CONFIG" --show-bin-path)/$APP_NAME"
+BUILD_ARGS=(-c "$BUILD_CONFIG")
+if [[ "${UNIVERSAL:-0}" == 1 ]]; then
+  BUILD_ARGS+=(--arch arm64 --arch x86_64)
+fi
+swift build "${BUILD_ARGS[@]}"
+BIN_PATH="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)/$APP_NAME"
 
 echo "[build-app] 4/5 Assembling ${APP_NAME}.app bundle..."
 
@@ -40,7 +46,7 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 cp "$BIN_PATH" "$MACOS_DIR/$APP_NAME"
 chmod +x "$MACOS_DIR/$APP_NAME"
 
-cp -R "$ROOT_DIR/Resources/MoleCLI" "$RESOURCES_DIR/MoleCLI"
+cp -R "$CLI_DIR" "$RESOURCES_DIR/MoleCLI"
 cp "$ROOT_DIR/ThirdParty/Mole/LICENSE" "$RESOURCES_DIR/MoleCLI/LICENSE"
 python3 "$ROOT_DIR/scripts/prepare-clean.py" "$RESOURCES_DIR/MoleCLI"
 chmod +x "$RESOURCES_DIR/MoleCLI/mole" 2>/dev/null || true
@@ -74,7 +80,7 @@ cat > "$CONTENTS/Info.plist" <<EOF
   <key>CFBundleShortVersionString</key>
   <string>${APP_VERSION}</string>
   <key>CFBundleVersion</key>
-  <string>1</string>
+  <string>${APP_VERSION}</string>
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.utilities</string>
   <key>LSMinimumSystemVersion</key>
@@ -106,7 +112,10 @@ if [[ -z "$IDENTITY" || "$IDENTITY" == "-" ]]; then
   echo "[build-app] WARNING: ad-hoc signature. macOS may ask again after rebuilding. Set CODE_SIGN_IDENTITY to a stable signing identity." >&2
   IDENTITY="-"
 fi
-codesign --force --deep --sign "$IDENTITY" "$APP_BUNDLE"
+for tool in status-go analyze-go; do
+  codesign --force --sign "$IDENTITY" "$RESOURCES_DIR/MoleCLI/bin/$tool"
+done
+codesign --force --sign "$IDENTITY" "$APP_BUNDLE"
 codesign --verify --deep --strict "$APP_BUNDLE"
 
 # Replacing a live executable breaks macOS privacy identity checks for that process.

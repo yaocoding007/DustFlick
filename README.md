@@ -2,6 +2,25 @@
 
 **ClaySweep 是基于 [tw93/Mole](https://github.com/tw93/Mole) 的非官方 macOS 套壳应用。** 它用 SwiftUI 把 Mole 的命令行功能做成了图形界面，方便查看系统状态、核对清理清单和管理磁盘空间。
 
+## 下载与安装
+
+**[下载最新版 ClaySweep.dmg](https://github.com/yaocoding007/ClaySweep/releases/latest/download/ClaySweep.dmg)**　·　[版本说明](https://github.com/yaocoding007/ClaySweep/releases/latest)　·　[SHA-256 校验文件](https://github.com/yaocoding007/ClaySweep/releases/latest/download/ClaySweep.dmg.sha256)
+
+适用于 **macOS 14 及以上**，同一份安装包支持 Apple Silicon 和 Intel Mac。打开 DMG，将 ClaySweep 拖到「应用程序」文件夹，再从那里启动。
+
+> 当前版本使用临时签名，未经 Apple 公证。macOS 可能会阻止首次启动。请确认下载来源，或按照下方步骤从源码构建。
+
+<details>
+<summary>如何核对下载文件</summary>
+
+将安装包和校验文件保存到同一目录，在该目录打开终端，运行以下命令。成功时会显示 `ClaySweep.dmg: OK`。
+
+```bash
+shasum -a 256 -c ClaySweep.dmg.sha256
+```
+
+</details>
+
 ![ClaySweep 浅色模式下的系统健康概览](docs/images/dashboard-day.png)
 
 ## 功能截图
@@ -69,6 +88,24 @@ bash scripts/bundle-mole-cli.sh
 python3 scripts/prepare-clean.py Resources/MoleCLI
 swift test
 swift run ClaySweep
+```
+
+## 构建 DMG 与发布
+
+本地可用 `bash scripts/build-dmg.sh 1.0.0` 构建通用安装包。脚本会校验固定版本的 Mole 下载文件，合并两种架构，挂载镜像检查应用签名和版本，并生成 `dist/ClaySweep.dmg` 与 `dist/ClaySweep.dmg.sha256`。
+
+[GitHub Actions](https://github.com/yaocoding007/ClaySweep/actions/workflows/build.yml) 会在以下情况下运行。
+
+| 触发方式 | 结果 |
+| --- | --- |
+| 推送到 `main`、向 `main` 提交 PR 或手动运行 | 执行 Swift 测试，构建并验证 DMG，保存构建产物 14 天 |
+| 推送 `v主版本.次版本.修订号` 标签 | 以标签中的版本号打包，验证通过后创建 GitHub Release，附带 DMG 和校验文件 |
+
+维护者发布新版本时，在要发布的提交上创建并推送新标签。例如发布 1.0.1 可执行以下命令。
+
+```bash
+git tag -a v1.0.1 -m "ClaySweep 1.0.1"
+git push origin v1.0.1
 ```
 
 ## 权限与引擎
